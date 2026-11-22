@@ -17,28 +17,37 @@ void main() {
     return chosen;
   }
 
-  testWidgets('offers Rename and Delete', (tester) async {
+  testWidgets('offers Rename, Export, Share and Delete', (tester) async {
     await pumpMenu(tester);
 
     expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Export as ZIP'), findsOneWidget);
+    expect(find.text('Share as ZIP'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
   });
 
-  testWidgets('choosing Rename reports it', (tester) async {
-    final chosen = await pumpMenu(tester);
+  testWidgets('Delete is the last item, apart from the others', (tester) async {
+    await pumpMenu(tester);
 
-    await tester.tap(find.text('Rename'));
-    await tester.pumpAndSettle();
-
-    expect(chosen, [ProjectAction.rename]);
+    final deleteTop = tester.getTopLeft(find.text('Delete')).dy;
+    for (final other in ['Rename', 'Export as ZIP', 'Share as ZIP']) {
+      expect(tester.getTopLeft(find.text(other)).dy < deleteTop, isTrue, reason: other);
+    }
   });
 
-  testWidgets('choosing Delete reports it', (tester) async {
-    final chosen = await pumpMenu(tester);
+  for (final (title, action) in [
+    ('Rename', ProjectAction.rename),
+    ('Export as ZIP', ProjectAction.exportZip),
+    ('Share as ZIP', ProjectAction.shareZip),
+    ('Delete', ProjectAction.delete),
+  ]) {
+    testWidgets('choosing $title reports it', (tester) async {
+      final chosen = await pumpMenu(tester);
 
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
 
-    expect(chosen, [ProjectAction.delete]);
-  });
+      expect(chosen, [action]);
+    });
+  }
 }

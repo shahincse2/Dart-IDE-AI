@@ -10,6 +10,7 @@ import '../utils/constants.dart';
 import '../widgets/name_dialog.dart';
 import '../widgets/project_actions.dart';
 import '../widgets/project_menu.dart';
+import '../widgets/project_zip_actions.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
 
@@ -40,6 +41,11 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text(AppConstants.appName),
         actions: [
           IconButton(
+            tooltip: 'Import project (ZIP)',
+            icon: const Icon(Icons.file_upload_outlined),
+            onPressed: () => importProjectZipFlow(context),
+          ),
+          IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.of(
@@ -68,6 +74,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             onSelected: (action) => switch (action) {
                               ProjectAction.rename =>
                                 renameProjectFlow(context, project),
+                              ProjectAction.exportZip =>
+                                exportProjectZipFlow(context, project),
+                              ProjectAction.shareZip =>
+                                shareProjectZipFlow(context, project),
                               ProjectAction.delete =>
                                 deleteProjectFlow(context, project),
                             },

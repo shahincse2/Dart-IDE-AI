@@ -57,6 +57,7 @@ dependencies:
   http: ^1.4.0
   flutter_secure_storage: ^11.2.0
   dart_style: ^3.1.7
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:

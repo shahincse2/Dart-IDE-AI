@@ -50,5 +50,24 @@ void main() {
 
       expect(await received.timeout(const Duration(seconds: 10)), 'late');
     });
+
+    test('many lines delivered while another isolate reads arrive in order',
+        () async {
+      final path = dir.path;
+      final received = Isolate.run(() {
+        final box = StdinMailbox(path);
+        return [for (var i = 0; i < 60; i++) box.waitForLine()];
+      });
+      final ui = StdinMailbox(path);
+
+      for (var i = 0; i < 60; i++) {
+        ui.deliver('line $i');
+      }
+
+      expect(
+        await received.timeout(const Duration(seconds: 20)),
+        [for (var i = 0; i < 60; i++) 'line $i'],
+      );
+    });
   });
 }

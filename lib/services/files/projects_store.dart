@@ -47,6 +47,37 @@ class ProjectsStore {
         id: uniqueDir, name: uniqueDir, rootPath: projectDir.path);
   }
 
+  /// Creates a project named [name] (a number is added when the name is
+  /// taken) holding [files], which map a path inside the project to the
+  /// file's bytes. Either the whole project is made, or none of it.
+  Future<ProjectModel> createWith(
+    String name,
+    Map<String, List<int>> files,
+  ) async {
+    final root = await _root();
+    final safeName = sanitizeName(name, fallback: 'Imported project');
+    final uniqueDir = await uniqueDirName(root, safeName);
+    final projectDir = Directory(p.join(root.path, uniqueDir));
+    await projectDir.create(recursive: true);
+
+    try {
+      for (final entry in files.entries) {
+        final target = File(p.join(projectDir.path, entry.key));
+        // The last line of defence: never write outside the project.
+        if (!p.isWithin(projectDir.path, target.path)) {
+          throw ArgumentError('Not a path inside the project: ${entry.key}');
+        }
+        await target.parent.create(recursive: true);
+        await target.writeAsBytes(entry.value);
+      }
+    } catch (_) {
+      await projectDir.delete(recursive: true);
+      rethrow;
+    }
+    return ProjectModel(
+        id: uniqueDir, name: uniqueDir, rootPath: projectDir.path);
+  }
+
   Future<void> delete(ProjectModel project) async {
     final dir = Directory(project.rootPath);
     if (await dir.exists()) {

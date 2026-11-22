@@ -40,17 +40,26 @@ class FileShareService {
   final SystemFileChooser _chooser;
 
   /// Saves a .dart file ON THE DEVICE, never to other apps (sharing is a
-  /// separate menu item).
+  /// separate menu item). See [exportBytes] for where it goes.
+  Future<ExportOutcome> exportDartFile({
+    required String content,
+    required String fileName,
+  }) =>
+      exportBytes(
+        bytes: Uint8List.fromList(utf8.encode(content)),
+        fileName: fileName,
+      );
+
+  /// Saves [bytes] ON THE DEVICE under [fileName] (a .dart file or a ZIP).
   ///
   /// On Android it goes straight into Downloads/Dart IDE under its own name:
   /// the system save dialog is not used, because on some phones that dialog
   /// crashes (and the app with it). Android 9 and older, and other systems,
   /// use the system save dialog.
-  Future<ExportOutcome> exportDartFile({
-    required String content,
+  Future<ExportOutcome> exportBytes({
+    required Uint8List bytes,
     required String fileName,
   }) async {
-    final bytes = Uint8List.fromList(utf8.encode(content));
     try {
       if (_downloads.isAvailable) {
         try {
@@ -75,8 +84,7 @@ class FileShareService {
   /// Android, the file_picker plugin elsewhere.
   Future<({String content, String name})?> importDartFile() async {
     try {
-      final picked =
-          _chooser.isAvailable ? await _chooser.pick() : await _pickWithPlugin();
+      final picked = await _pick(['dart', 'txt']);
       if (picked == null) return null; // ইউজার ক্যান্সেল করেছে
 
       // Files are UTF-8. (String.fromCharCodes would turn every non-ASCII
@@ -88,12 +96,31 @@ class FileShareService {
     }
   }
 
-  Future<({String name, Uint8List bytes})?> _pickWithPlugin() async {
+  /// Lets the user pick a ZIP file; its name and bytes, or null when they
+  /// closed the list (or it could not be read).
+  Future<({String name, Uint8List bytes})?> importZipFile() async {
+    try {
+      return await _pick(['zip']);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({String name, Uint8List bytes})?> _pick(
+    List<String> extensions,
+  ) async {
+    if (_chooser.isAvailable) return _chooser.pick();
+    return _pickWithPlugin(extensions);
+  }
+
+  Future<({String name, Uint8List bytes})?> _pickWithPlugin(
+    List<String> extensions,
+  ) async {
     // file_picker 13.x-এ FilePicker.platform.pickFiles() আর নেই।
     // এখন স্ট্যাটিক FilePicker.pickFile() ব্যবহার করতে হয়।
     final PlatformFile? picked = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: ['dart', 'txt'],
+      allowedExtensions: extensions,
     );
     if (picked == null) return null;
     return (name: picked.name, bytes: await picked.readAsBytes());

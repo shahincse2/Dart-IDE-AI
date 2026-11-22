@@ -30,6 +30,14 @@ class FileManagerService {
 
   Future<void> deleteProject(ProjectModel project) => _projects.delete(project);
 
+  /// A new project named [name] holding [files] (path inside the project ->
+  /// the file's bytes), for Import; all of it or none of it.
+  Future<ProjectModel> importProject(
+    String name,
+    Map<String, List<int>> files,
+  ) =>
+      _projects.createWith(name, files);
+
   /// Renames the project's folder. Returns the updated model — the
   /// caller (FileProvider) is responsible for updating any open-file
   /// references, since their absolute paths change too.

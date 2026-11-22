@@ -84,6 +84,17 @@ class FileProvider extends ChangeNotifier
     return renamed;
   }
 
+  /// Makes a project named [name] from [files] (path inside the project ->
+  /// the file's bytes); used when a ZIP is imported.
+  Future<ProjectModel> importProject(
+    String name,
+    Map<String, List<int>> files,
+  ) async {
+    final project = await _service.importProject(name, files);
+    await loadProjects();
+    return project;
+  }
+
   /// Switches projects, closing (and flushing) whatever tabs were open
   /// from the previous one, then opens an initial file if it can find
   /// one (`main.dart` if present, else the first file in the tree).
