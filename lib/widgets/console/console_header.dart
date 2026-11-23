@@ -96,7 +96,7 @@ class ConsoleHeader extends StatelessWidget {
                   duration: const Duration(seconds: 5),
                   content: const Text('Output saved'),
                   action: SnackBarAction(
-                    label: 'Open folder',
+                    label: 'Open',
                     onPressed: () => OpenFilex.open(path),
                   ),
                 ),
