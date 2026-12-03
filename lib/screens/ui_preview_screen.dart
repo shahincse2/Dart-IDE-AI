@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../services/ui_runner_service.dart';
 import '../utils/constants.dart';
 
+/// How a preview turns a script into a widget. The screen uses the real
+/// interpreter unless a test gives it another one.
+typedef PreviewBuilder = Widget Function(String source, BuildContext context);
+
 /// Section 37's "UI Run": renders the given Dart source as a real,
 /// live Flutter widget tree, full-screen.
 ///
@@ -14,40 +18,70 @@ import '../utils/constants.dart';
 /// need debouncing, and any state the interpreted widget holds would
 /// need a policy for whether it resets on each reload) — left for a
 /// later phase if it turns out to matter in practice.
+///
+/// Widgets with their own state (`StatefulWidget`, `StatefulBuilder`,
+/// `setState`) work inside a preview.
 class UiPreviewScreen extends StatefulWidget {
   final String source;
 
-  const UiPreviewScreen({super.key, required this.source});
+  /// Replaces the interpreter (tests only).
+  final PreviewBuilder? buildPreview;
+
+  const UiPreviewScreen({super.key, required this.source, this.buildPreview});
 
   @override
   State<UiPreviewScreen> createState() => _UiPreviewScreenState();
 }
 
 class _UiPreviewScreenState extends State<UiPreviewScreen> {
-  final _service = UiRunnerService();
+  late final UiRunnerService _service = UiRunnerService();
   int _reloadToken = 0;
+
+  // The interpreter works on the UI thread: while it builds (the first time it
+  // can take seconds) nothing on the screen moves or reacts. So the screen
+  // first says "Preparing", lets that be drawn, and only then builds.
+  bool _preparing = true;
 
   @override
   void initState() {
     super.initState();
-    _service.warmup();
+    _buildAfterNextFrame();
+  }
+
+  void _buildAfterNextFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      if (!mounted) return;
+      if (widget.buildPreview == null) _service.warmup();
+      setState(() {
+        _reloadToken++;
+        _preparing = false;
+      });
+    });
+  }
+
+  void _reload() {
+    setState(() => _preparing = true);
+    _buildAfterNextFrame();
+  }
+
+  Widget _content() {
+    // Keying on _reloadToken forces a genuinely fresh interpretation
+    // (and fresh widget state) when the user taps Reload, rather
+    // than Flutter reusing the previous build's element tree.
+    try {
+      final build = widget.buildPreview ?? _service.buildWidget;
+      return KeyedSubtree(
+        key: ValueKey(_reloadToken),
+        child: build(widget.source, context),
+      );
+    } catch (error) {
+      return _UiPreviewError(error: error);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget content;
-    try {
-      // Keying on _reloadToken forces a genuinely fresh interpretation
-      // (and fresh widget state) when the user taps Reload, rather
-      // than Flutter reusing the previous build's element tree.
-      content = KeyedSubtree(
-        key: ValueKey(_reloadToken),
-        child: _service.buildWidget(widget.source, context),
-      );
-    } catch (error) {
-      content = _UiPreviewError(error: error);
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('UI Preview'),
@@ -60,11 +94,35 @@ class _UiPreviewScreenState extends State<UiPreviewScreen> {
           IconButton(
             tooltip: 'Reload',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => setState(() => _reloadToken++),
+            onPressed: _preparing ? null : _reload,
           ),
         ],
       ),
-      body: content,
+      body: _preparing ? const _Preparing() : _content(),
+    );
+  }
+}
+
+class _Preparing extends StatelessWidget {
+  const _Preparing();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: AppConstants.spaceMd),
+          Text('Preparing preview…', style: style.titleMedium),
+          const SizedBox(height: AppConstants.spaceSm),
+          Text(
+            'The first preview takes a little longer.',
+            style: style.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }

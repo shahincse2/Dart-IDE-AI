@@ -824,7 +824,7 @@ packages:
   tom_d4rt_flutter:
     dependency: "direct main"
     description:
-      path: "../packages/tom_d4rt_flutter"
+      path: "third_party/tom_d4rt_flutter"
       relative: true
     source: path
     version: "1.2.0"

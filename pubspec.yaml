@@ -47,7 +47,8 @@ dependencies:
 #  tom_d4rt_flutter: ^1.2.0
   tom_d4rt: ^1.77.0
   tom_d4rt_flutter:
-    path: ../packages/tom_d4rt_flutter
+    #path: ../packages/tom_d4rt_flutter
+    path: third_party/tom_d4rt_flutter
   share_plus: ^13.3.0
   file_picker: ^13.1.0
   open_filex: ^4.7.0
